@@ -14,11 +14,11 @@ PROC_DIR = os.path.join(BASE_DIR, "data", "processed")
 RES_DIR = os.path.join(BASE_DIR, "results")
 MODEL_PATH = os.path.join(BASE_DIR, "models", "gbm_30gene_attention.pt")
 
-st.set_page_config(page_title="GBM-cRegMap Attention Classifier", layout="wide")
-st.title("🧠 GBM Minimal-Signature Attention Classifier (PoC)")
+st.set_page_config(page_title="GBM-cRegMap Attention Classifier (Research Prototype)", layout="wide")
+st.title("🧠 GBM Minimal-Signature Attention Classifier (Research Prototype)")
 st.markdown(
-    "Prototype classifying **Glioblastoma (GBM)** into the **7 Bernhard et al. (2025) subtypes** "
-    "(`CL-A`, `CL-B`, `CL-C`, `MES`, `NL`, `PN`, `PN-L`) using a **30-gene NGS-ready attention panel** "
+    "Exploratory **cell-line research prototype** classifying **DepMap GBM cell lines** into the **7 Bernhard et al. (2025) subtypes** "
+    "(`CL-A`, `CL-B`, `CL-C`, `MES`, `NL`, `PN`, `PN-L`) using a **30-gene attention panel** "
     "trained on **DepMap 24Q4** + **GBM-cRegMap**."
 )
 
@@ -44,8 +44,8 @@ classes = ckpt["classes"]
 mean = np.array(ckpt["scaler_mean"])
 scale = np.array(ckpt["scaler_scale"])
 
-# Sidebar: Select Cell Line or Custom Input
-st.sidebar.header("🔬 Patient / Cell Line Profile")
+# Sidebar: Select DepMap Cell Line
+st.sidebar.header("🔬 DepMap Cell Line Profile")
 available_ids = expr_df.index.tolist()
 id_to_name = dict(zip(meta_df["ModelID"], meta_df["StrippedCellLineName"]))
 options = [f"{id_to_name.get(mid, mid)} ({mid})" for mid in available_ids]

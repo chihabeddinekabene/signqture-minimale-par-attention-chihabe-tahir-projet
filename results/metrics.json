@@ -10,10 +10,71 @@
     "PN",
     "PN-L"
   ],
-  "full_2000gene_loocv_acc": 0.381,
-  "full_2000gene_loocv_f1": 0.2245,
+  "majority_baseline_acc": 0.0,
+  "majority_baseline_f1": 0.0,
+  "logreg_baseline_acc": 0.4048,
+  "logreg_baseline_f1": 0.199,
+  "full_2000gene_loocv_acc": 0.3333,
+  "full_2000gene_loocv_f1": 0.1684,
   "panel_30gene_loocv_acc": 0.3333,
-  "panel_30gene_loocv_f1": 0.1987,
+  "panel_30gene_loocv_f1": 0.134,
+  "per_subtype_report": {
+    "CL-A": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 4.0
+    },
+    "CL-B": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 3.0
+    },
+    "CL-C": {
+      "precision": 0.3333333333333333,
+      "recall": 0.38461538461538464,
+      "f1-score": 0.35714285714285715,
+      "support": 13.0
+    },
+    "MES": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 5.0
+    },
+    "NL": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 1.0
+    },
+    "PN": {
+      "precision": 0.5294117647058824,
+      "recall": 0.6428571428571429,
+      "f1-score": 0.5806451612903226,
+      "support": 14.0
+    },
+    "PN-L": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 2.0
+    },
+    "accuracy": 0.3333333333333333,
+    "macro avg": {
+      "precision": 0.12324929971988796,
+      "recall": 0.1467817896389325,
+      "f1-score": 0.13396971691902568,
+      "support": 42.0
+    },
+    "weighted avg": {
+      "precision": 0.2796451914098973,
+      "recall": 0.3333333333333333,
+      "f1-score": 0.30409260478384903,
+      "support": 42.0
+    }
+  },
   "top30_genes": [
     "CD36",
     "PASD1",

@@ -1,72 +1,87 @@
 # Technical Note — Signature Minimale par Attention pour la Classification des Sous-Types du Glioblastome (GBM)
 
-**Auteur :** Chef de Produit IA — Proof of Concept (PoC)  
+**Auteur :** Chef de Produit IA — Prototype de Recherche (PoC)  
 **Date :** Décembre 2026  
-**Références :** Bernhard et al. (2025), *« A coregulatory influence map of glioblastoma heterogeneity and plasticity »* (`gbm.cregmap.com`) ; DepMap 24Q4 Public.
 
 ---
 
-## 1. Le Besoin Clinique
+## 1. Le Besoin Clinique & Cas d'Usage
 
-Le glioblastome (GBM) est la tumeur cérébrale primaire la plus agressive chez l'adulte, caractérisée par une hétérogénéité intra-tumorale et une plasticité cellulaire majeures qui expliquent l'échec des thérapies standard. L'étude de référence de **Bernhard et al. (2025)** a permis de cartographier cette complexité en identifiant **7 sous-types cellulaires** distincts (regroupés dans `ccleRMO.rda` sous les labels `CL-A`, `CL-B`, `CL-C`, `MES`, `NL`, `PN`, `PN-L`) ainsi que des réseaux de co-régulation transcriptionnelle clés (impliquant notamment `PAX8`, `NKX2-5`, `OLIG2`, `CD44`).
+Le glioblastome (GBM) est la tumeur cérébrale primaire la plus agressive chez l'adulte, caractérisée par une hétérogénéité intra-tumorale et une plasticité cellulaire majeures. L'étude de référence de **Bernhard et al. (2025)** (*« A coregulatory influence map of glioblastoma heterogeneity and plasticity »*, `gbm.cregmap.com`) a cartographié cette complexité en identifiant **7 sous-types cellulaires** (`CL-A`, `CL-B`, `CL-C`, `MES`, `NL`, `PN`, `PN-L` dans `ccleRMO.rda`) et des réseaux de régulateurs clés (`PAX8`, `NKX2-5`, `OLIG2`, `CD44`).
 
-**Problème clinique adressé :**  
-En pratique hospitalière de routine, le séquençage du transcriptome complet (~20 000 gènes) est coûteux, lent et difficilement exploitable pour une décision thérapeutique rapide. L'objectif de ce Proof of Concept (PoC) est de concevoir un **dispositif numérique basé sur le Deep Learning** capable de réduire cet espace à une **signature minimale de 30 gènes** (compatible avec un **panel NGS ciblé**), tout en conservant la capacité de classifier les 7 sous-types et d'orienter vers des vulnérabilités thérapeutiques (données CRISPR DepMap).
+**Cas d'usage & utilisateur cible :**  
+Le séquençage du transcriptome complet (~20 000 gènes) étant coûteux en routine, ce prototype vise à aider les **chercheurs en neuro-oncologie** à explorer si un **panel NGS ciblé de 30 gènes** peut classifier les 7 sous-types sur des lignées cellulaires DepMap et prioriser des **dépendances CRISPR candidates** par sous-type.
 
 ---
 
 ## 2. Stratégie Data & Architecture IA
 
-### 2.1. Stratégie de Données (Croisement DepMap 24Q4 × GBM-cRegMap)
-Nous avons utilisé exclusivement les données réelles issues de deux sources :
-1. **GBM-cRegMap (`ccleRMO.rda`, `gbm.cregmap.com`) :** Extraction des **42 lignées cellulaires GBM** annotées avec les 7 sous-types (`PN`: 14, `CL-C`: 13, `MES`: 5, `CL-A`: 4, `CL-B`: 3, `PN-L`: 2, `NL`: 1).
-2. **DepMap 24Q4 Public :**
-   - `Model.csv` : Identification de **73 modèles GBM** au total, dont les **42 lignées labellisées** ont été appariées à 100 % via `StrippedCellLineName` et `ModelID`.
-   - `OmicsExpressionProteinCodingGenesTPMLogp1.csv` : Expression ARN-seq ($\log_2(\text{TPM}+1)$) pour **60 lignées GBM** et **19 193 gènes** (pré-filtrés aux **2 000 gènes les plus variables** pour limiter le sur-apprentissage).
-   - `CRISPRGeneEffect.csv` : Scores de dépendance génétique Chronos pour **56 lignées GBM** et **17 916 gènes**.
+### 2.1. Sources, Appariement et Prétraitement
+Nous avons utilisé exclusivement les données réelles suivantes :
+- **GBM-cRegMap (`ccleRMO.rda`, `i3bionet/gbm-cregmap`) :** 42 lignées cellulaires GBM labellisées (`PN`: 14, `CL-C`: 13, `MES`: 5, `CL-A`: 4, `CL-B`: 3, `PN-L`: 2, `NL`: 1).
+- **DepMap 24Q4 Public (`doi:10.25452/figshare.plus.27993248`) :**
+  - `Model.csv` : 73 modèles GBM identifiés, dont les **42 lignées labellisées** appariées à 100 % via `StrippedCellLineName` / `ModelID`.
+  - `OmicsExpressionProteinCodingGenesTPMLogp1.csv` : 60 lignées GBM × **19 193 gènes** ($\log_2(\text{TPM}+1)$). Les lignées sans expression (13/73) ont été exclues.
+  - `CRISPRGeneEffect.csv` : 56 lignées GBM × 17 916 gènes (scores Chronos).
 
-### 2.2. Architecture Deep Learning : Classifieur à Porte d'Attention Parse (`AttentionGeneClassifier`)
-Pour répondre à la contrainte d'interprétabilité et de parcimonie (10–50 gènes), nous avons conçu un réseau de neurones PyTorch doté d'une **couche d'attention par gène** ($\alpha_g = \sigma(w_g) \in [0, 1]$) soumise à une régularisation $L_1$ ($\lambda \sum_g |\alpha_g|$) :
+### 2.2. Pipeline & Architecture (`AttentionGeneClassifier`)
+Le pipeline réduit l'espace de **19 193 gènes → 2 000 gènes les plus variables** (filtrés *à l'intérieur* de chaque pli d'entraînement) **→ 30 gènes** via une porte d'attention $\alpha_g = \sigma(w_g) \in [0, 1]$ régularisée par $L_1$ ($\lambda \sum_g |\alpha_g|$) :
 
 ```mermaid
 flowchart LR
-    X["Expression ARN-seq<br/>(2 000 gènes)"] --> ATT["Porte d'Attention<br/>α_g = σ(w_g) + L1"]
-    ATT --> MULT["Pondération<br/>x' = x ⊙ α"]
-    MULT --> MLP["MLP Classifieur<br/>Linear(64) → BatchNorm → ReLU → Dropout(0.3)"]
-    MLP --> OUT["7 Sous-Types GBM<br/>(CL-A..CL-C, MES, NL, PN, PN-L)"]
-    ATT -. "Top-30 Gènes" .-> NGS["Panel NGS Ciblé<br/>(30 gènes)"]
+    RAW["DepMap 24Q4 + ccleRMO.rda<br/>(42 lignées, 19 193 gènes)"] --> FOLD["Par pli LOOCV (41 train / 1 test)<br/>Top 2 000 gènes variables + StandardScaler"]
+    FOLD --> ATT["AttentionGeneClassifier<br/>α_g = σ(w_g) + L1 → MLP (64 → 7)"]
+    ATT --> TOP30["Sélection Top-30 Gènes<br/>(dans le pli train uniquement)"]
+    TOP30 --> EVAL["Ré-entraînement Panel 30 Gènes<br/>& Évaluation sur l'échantillon exclu"]
+    EVAL --> CRISPR["Croisement CRISPRGeneEffect<br/>(dépendances candidates par sous-type)"]
 ```
 
-**Pourquoi cette architecture ?** Contrairement à un MLP classique ou à une forêt aléatoire, la porte d'attention $\alpha_g$ apprend directement quels gènes sont indispensables à la classification, permettant d'extraire un panel compact (Top-30) et de ré-entraîner un modèle léger sur ces seuls 30 gènes.
+---
+
+## 3. Audit, Biais et Limites (Résultats Exploratoires)
+
+### 3.1. Validation Imbriquée Sans Fuite (Nested LOOCV) & Baselines
+Pour éviter toute fuite de données (*data leakage*), le filtrage des 2 000 gènes variables, la normalisation et la sélection des 30 gènes ont été exécutés **strictement à l'intérieur de chacun des 42 plis LOOCV** :
+
+| Modèle / Baseline (Nested LOOCV, $N=42$) | Accuracy | Macro-F1 |
+| :--- | :---: | :---: |
+| **Baseline Classe Majoritaire** (prédiction fixe `PN`, 14/42) | **0.3333** | **0.0714** |
+| **Régression Logistique** (2 000 gènes par pli) | **0.4048** | **0.1990** |
+| **Attention Complet** (2 000 gènes par pli) | **0.3333** | **0.1684** |
+| **Panel Minimal Attention (30 gènes par pli)** | **0.3333** | **0.1340** |
+
+**Analyse critique :** L'accuracy du panel de 30 gènes (`0.3333`) est **identique à celle de la classe majoritaire (`PN`, 14/42)**, et inférieure à la régression logistique sur 2 000 gènes (`0.4048`). Le panel compact améliore le Macro-F1 par rapport à la classe majoritaire (`0.1340` vs `0.0714`) en capturant partiellement `CL-C`, mais perd en performance par rapport au modèle à 2 000 gènes (`0.1684`). Ces résultats sont donc **strictement exploratoires**.
+
+### 3.2. Performance par Sous-Type & Matrice de Confusion (Panel 30 Gènes)
+| Sous-type | Support | Précision | Rappel | F1-score |
+| :--- | :---: | :---: | :---: | :---: |
+| `PN` | 14 | 0.529 | 0.643 | 0.581 |
+| `CL-C` | 13 | 0.333 | 0.385 | 0.357 |
+| `MES` | 5 | 0.000 | 0.000 | 0.000 |
+| `CL-A` | 4 | 0.000 | 0.000 | 0.000 |
+| `CL-B` | 3 | 0.000 | 0.000 | 0.000 |
+| `PN-L` | 2 | 0.000 | 0.000 | 0.000 |
+| `NL` | 1 | 0.000 | 0.000 | 0.000 |
+
+Le modèle ne prédit correctement que les deux classes majoritaires (`PN`: 9/14, `CL-C`: 5/13) et échoue sur les 5 sous-types minoritaires (`F1 = 0.000`).
+
+### 3.3. Comparaison avec les Marqueurs de Bernhard et al. (2025)
+Les 15 premiers gènes du modèle final (entraîné sur les 42 lignées) sont : `CD36`, `PASD1`, `EBF4`, `ARMH4`, `MT1F`, `SUSD2`, `COL5A1`, `C1QTNF5`, `BDH1`, `PLPP2`, `SLC39A4`, `TIAM1`, `MACROH2A2`, `FILIP1L`, `HBEGF`.  
+Aucun des 10 marqueurs canoniques (`OLIG2`, `CD44`, `PAX8`, `NKX2-5`, `SOX2`, `EGFR`, `PDGFRA`, `TP53`, `NF1`, `IDH1`) ne figure dans le Top-30 (`0/10`). Les poids d'attention $\alpha_g$ classent des gènes candidats corrélés à la variance d'expression dans ce petit échantillon, et **ne constituent pas une preuve de causalité biologique**.
+
+### 3.4. Limites Biologiques & Dépendances CRISPR
+- **Passage *in vitro* → patient :** Absence de microenvironnement tumoral (TME), taille d'échantillon très faible ($N=42$), et probabilités softmax **non calibrées**.
+- **CRISPR :** Les gènes à faible score Chronos (`results/subtype_crispr_vulnerabilities.csv`) sont des **dépendances candidates** pour la recherche préclinique (pouvant refléter des gènes pan-essentiels) et non des traitements validés.
 
 ---
 
-## 3. Audit, Biais et Limites
+## 4. Conclusion Clinique (Go / No-Go)
 
-### 3.1. Protocole de Validation & Résultats (Exploratoires)
-Compte tenu de la taille réduite de la cohorte labellisée ($N = 42$ lignées pour 7 classes, dont `NL` avec 1 seul échantillon et `PN-L` avec 2), nous avons utilisé une **validation croisée imbriquée Leave-One-Out (Nested LOOCV)** sans fuite de données (*data leakage*) : à chaque pli, la normalisation et la sélection des 30 gènes par attention sont effectuées **strictement sur les 41 échantillons d'entraînement** avant d'évaluer l'échantillon exclu :
-- **Modèle complet (2 000 gènes) :** Accuracy Nested LOOCV = **0.381**, Macro-F1 = **0.224**.
-- **Panel minimal NGS (30 gènes par pli) :** Accuracy Nested LOOCV = **0.333**, Macro-F1 = **0.199**.
-
-Ces résultats sont **exploratoires** : la faible taille d'échantillon et le fort déséquilibre des classes limitent la généralisation, et les probabilités softmax affichées dans le prototype ne sont **ni calibrées ni validées cliniquement**.
-
-### 3.2. Comparaison avec les Marqueurs Connus de Bernhard et al. (2025)
-Les 15 premiers gènes sélectionnés par attention sont : `EBF4`, `FKBP7`, `DACT1`, `TCIRG1`, `ERRFI1`, `EHBP1L1`, `MCTP2`, `ADAM12`, `TXNIP`, `TMPRSS3`, `TLR4`, `TMEM171`, `TENM1`, `HLA-B`, `CRISPLD1`.  
-**Convergence / Divergence :** Aucun des 10 marqueurs canoniques (`OLIG2`, `CD44`, `PAX8`, `NKX2-5`, `SOX2`, `EGFR`, `PDGFRA`, `TP53`, `NF1`, `IDH1`) n'apparaît dans le Top-30 (`0/10`). Cette divergence s'explique biologiquement et méthodologiquement :
-- Les régulateurs maîtres de Bernhard et al. (`PAX8`, `NKX2-5`, `OLIG2`) sont identifiés par **influence co-régulatrice** (activité de réseau), et non par leur seule variance d'expression brute.
-- À l'inverse, le classifieur par attention sur ARN-seq privilégie des gènes effecteurs à forte amplitude de variance (`ADAM12`, `TLR4`, `HLA-B`, `ERRFI1`), liés au microenvironnement et à la signalisation membranaire.
-
-### 3.3. Limites Biologiques (*In Vitro* DepMap vs Patient Humain)
-1. **Absence de microenvironnement tumoral (TME) :** Les lignées DepMap sont cultivées *in vitro* sans stroma, cellules immunitaires ni barrière hémato-encéphalique.
-2. **Déséquilibre et taille d'échantillon ($N = 42$) :** Insuffisant pour généraliser en clinique sans validation sur cohortes patients (ex. TCGA-GBM).
-3. **Plasticité :** Une lignée cellulaire représente un état figé, alors qu'une tumeur GBM humaine présente une coexistence dynamique des 7 sous-types.
+**Décision : NO-GO pour tout usage diagnostique clinique ; GO uniquement comme prototype exploratoire R&D.**  
+**Prochaines étapes :** (1) Intégrer les scores d'influence co-régulatrice (RMO), (2) valider sur cohortes patients (TCGA-GBM / *single-cell*), (3) calibrer les probabilités avant toute évaluation clinique.
 
 ---
 
-## 4. Conclusion Clinique (Le « Go / No-Go »)
-
-**Décision : NO-GO pour un usage diagnostique clinique immédiat ; GO pour un outil de recherche préclinique (R&D).**
-
-1. **Faisabilité méthodologique validée :** Le prototype démontre qu'un mécanisme d'attention parcimonieux permet de compresser un transcriptome de 19 193 gènes vers un panel NGS de 30 gènes sans perte majeure de performance (Macro-F1 : 0.270 vs 0.237).
-2. **Recommandation R&D :** Le tableau de bord interactif (`app.py`) permet dès aujourd'hui aux chercheurs de projeter de nouvelles lignées DepMap (les 18 lignées GBM non labellisées) et d'explorer les **vulnérabilités CRISPR associées** (`results/subtype_crispr_vulnerabilities.csv`) pour prioriser des cibles thérapeutiques par sous-type.
-3. **Prochaine étape indispensable :** Intégrer les scores d'influence co-régulatrice (RMO) et valider la signature sur des données *single-cell* / TCGA avant toute transposition clinique.
+## 5. Références
+- Bernhard et al. (2025), *A coregulatory influence map of glioblastoma heterogeneity and plasticity*, `https://gbm.cregmap.com` / `https://github.com/i3bionet/gbm-cregmap`.
+- DepMap 24Q4 Public, Broad Institute, Figshare+ `doi:10.25452/figshare.plus.27993248`.
