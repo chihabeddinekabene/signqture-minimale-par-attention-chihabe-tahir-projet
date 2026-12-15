@@ -43,12 +43,12 @@ flowchart LR
 
 ## 3. Audit, Biais et Limites
 
-### 3.1. Protocole de Validation & Résultats
-Compte tenu de la taille réduite de la cohorte labellisée ($N = 42$ lignées pour 7 classes, dont `NL` avec 1 seul échantillon et `PN-L` avec 2), nous avons utilisé une **validation croisée Leave-One-Out (LOOCV)** :
-- **Modèle complet (2 000 gènes) :** Accuracy LOOCV = **0.429**, Macro-F1 = **0.237**.
-- **Panel minimal NGS (30 gènes) :** Accuracy LOOCV = **0.405**, Macro-F1 = **0.270**.
+### 3.1. Protocole de Validation & Résultats (Exploratoires)
+Compte tenu de la taille réduite de la cohorte labellisée ($N = 42$ lignées pour 7 classes, dont `NL` avec 1 seul échantillon et `PN-L` avec 2), nous avons utilisé une **validation croisée imbriquée Leave-One-Out (Nested LOOCV)** sans fuite de données (*data leakage*) : à chaque pli, la normalisation et la sélection des 30 gènes par attention sont effectuées **strictement sur les 41 échantillons d'entraînement** avant d'évaluer l'échantillon exclu :
+- **Modèle complet (2 000 gènes) :** Accuracy Nested LOOCV = **0.381**, Macro-F1 = **0.224**.
+- **Panel minimal NGS (30 gènes par pli) :** Accuracy Nested LOOCV = **0.333**, Macro-F1 = **0.199**.
 
-La réduction de 2 000 à 30 gènes (facteur ×66) améliore le Macro-F1 (+0.033), démontrant que la sélection par attention élimine du bruit transcriptionnel sur les classes minoritaires.
+Ces résultats sont **exploratoires** : la faible taille d'échantillon et le fort déséquilibre des classes limitent la généralisation, et les probabilités softmax affichées dans le prototype ne sont **ni calibrées ni validées cliniquement**.
 
 ### 3.2. Comparaison avec les Marqueurs Connus de Bernhard et al. (2025)
 Les 15 premiers gènes sélectionnés par attention sont : `EBF4`, `FKBP7`, `DACT1`, `TCIRG1`, `ERRFI1`, `EHBP1L1`, `MCTP2`, `ADAM12`, `TXNIP`, `TMPRSS3`, `TLR4`, `TMEM171`, `TENM1`, `HLA-B`, `CRISPLD1`.  

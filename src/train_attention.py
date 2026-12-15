@@ -65,19 +65,35 @@ def train_model(X_train, y_train, n_classes, epochs=120, lr=1e-3, l1_lambda=1e-3
     return model
 
 
-def evaluate_loocv(X, y, n_classes, epochs=120, l1_lambda=1e-3):
+def evaluate_nested_loocv(X, y, n_classes, top_var_genes, k_top=30, epochs_full=100, epochs_compact=120, l1_lambda=5e-4):
+    """Leakage-free Nested LOOCV: selects Top-K genes inside each training fold only."""
     loo = LeaveOneOut()
-    preds = np.zeros_like(y)
+    preds_full = np.zeros_like(y)
+    preds_compact = np.zeros_like(y)
     for train_idx, test_idx in loo.split(X):
-        scaler = StandardScaler()
-        X_tr = scaler.fit_transform(X[train_idx])
-        X_te = scaler.transform(X[test_idx])
-        model = train_model(X_tr, y[train_idx], n_classes, epochs=epochs, l1_lambda=l1_lambda)
-        model.eval()
+        scaler_f = StandardScaler()
+        X_tr_f = scaler_f.fit_transform(X[train_idx])
+        X_te_f = scaler_f.transform(X[test_idx])
+
+        # 1. Train full 2000-gene attention model on training fold
+        model_f = train_model(X_tr_f, y[train_idx], n_classes, epochs=epochs_full, l1_lambda=l1_lambda)
+        model_f.eval()
         with torch.no_grad():
-            out = model(torch.tensor(X_te, dtype=torch.float32))
-            preds[test_idx[0]] = out.argmax(dim=1).item()
-    return preds
+            preds_full[test_idx[0]] = model_f(torch.tensor(X_te_f, dtype=torch.float32)).argmax(dim=1).item()
+            att_w = model_f.get_attention_weights().numpy()
+
+        # 2. Select Top-K genes strictly from this fold's training model
+        top_idx = np.argsort(att_w)[::-1][:k_top]
+        X_tr_k = X_tr_f[:, top_idx]
+        X_te_k = X_te_f[:, top_idx]
+
+        # 3. Train compact K-gene model on training fold & evaluate on held-out sample
+        model_k = train_model(X_tr_k, y[train_idx], n_classes, epochs=epochs_compact, l1_lambda=0.0)
+        model_k.eval()
+        with torch.no_grad():
+            preds_compact[test_idx[0]] = model_k(torch.tensor(X_te_k, dtype=torch.float32)).argmax(dim=1).item()
+
+    return preds_full, preds_compact
 
 
 def main():
@@ -98,13 +114,18 @@ def main():
 
     print(f"   Dataset: {X_full.shape[0]} cell lines, {X_full.shape[1]} variable genes, {n_classes} subtypes: {list(le.classes_)}")
 
-    print("\n2. Running Leave-One-Out CV on Full (2,000-gene) Attention Classifier...")
-    preds_full = evaluate_loocv(X_full, y, n_classes, epochs=100, l1_lambda=5e-4)
+    print("\n2. Running Leakage-Free Nested LOOCV (2,000-gene & per-fold 30-gene panel)...")
+    preds_full, preds_30 = evaluate_nested_loocv(
+        X_full, y, n_classes, top_var_genes, k_top=30, epochs_full=100, epochs_compact=120, l1_lambda=5e-4
+    )
     acc_full = accuracy_score(y, preds_full)
     f1_full = f1_score(y, preds_full, average="macro", zero_division=0)
-    print(f"   Full Model LOOCV Accuracy: {acc_full:.3f} | Macro-F1: {f1_full:.3f}")
+    acc_30 = accuracy_score(y, preds_30)
+    f1_30 = f1_score(y, preds_30, average="macro", zero_division=0)
+    print(f"   Full Model Nested LOOCV Accuracy: {acc_full:.3f} | Macro-F1: {f1_full:.3f}")
+    print(f"   30-Gene Panel Nested LOOCV Accuracy: {acc_30:.3f} | Macro-F1: {f1_30:.3f}")
 
-    print("\n3. Training Final Full Model & Extracting Top-30 Attention Gene Signature...")
+    print("\n3. Training Final Full Model & Extracting Top-30 Attention Gene Signature (for deployment)...")
     scaler_full = StandardScaler()
     X_full_scaled = scaler_full.fit_transform(X_full)
     final_full_model = train_model(X_full_scaled, y, n_classes, epochs=150, l1_lambda=5e-4)
@@ -119,14 +140,8 @@ def main():
     sig_df.head(50).to_csv(os.path.join(RES_DIR, "top50_attention_signature.csv"), index=False)
     print("   Top 15 Signature Genes:", ", ".join(top30_genes[:15]))
 
-    print("\n4. Evaluating Compact 30-Gene NGS Panel Classifier via LOOCV...")
-    X_30 = expr_labeled[top30_genes].values
-    preds_30 = evaluate_loocv(X_30, y, n_classes, epochs=120, l1_lambda=0.0)
-    acc_30 = accuracy_score(y, preds_30)
-    f1_30 = f1_score(y, preds_30, average="macro", zero_division=0)
-    print(f"   30-Gene Panel LOOCV Accuracy: {acc_30:.3f} | Macro-F1: {f1_30:.3f}")
-
     # Train final 30-gene model for deployment in Streamlit app
+    X_30 = expr_labeled[top30_genes].values
     scaler_30 = StandardScaler()
     X_30_scaled = scaler_30.fit_transform(X_30)
     final_30_model = train_model(X_30_scaled, y, n_classes, epochs=150, l1_lambda=0.0)

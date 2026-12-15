@@ -65,9 +65,14 @@ pred_idx = int(np.argmax(probs))
 pred_subtype = classes[pred_idx]
 
 col1, col2, col3 = st.columns(3)
-col1.metric("Predicted Subtype", pred_subtype, f"Confidence: {probs[pred_idx]*100:.1f}%")
+col1.metric("Predicted Subtype", pred_subtype, f"Softmax: {probs[pred_idx]*100:.1f}% (uncalibrated)")
 col2.metric("Ground Truth (GBM-cRegMap)", str(true_subtype))
-col3.metric("30-Gene Panel LOOCV Acc / F1", f"{metrics['panel_30gene_loocv_acc']:.2f} / {metrics['panel_30gene_loocv_f1']:.2f}")
+col3.metric("30-Gene Nested LOOCV Acc / F1", f"{metrics['panel_30gene_loocv_acc']:.2f} / {metrics['panel_30gene_loocv_f1']:.2f}")
+st.warning(
+    "⚠️ **Exploratory Research Prototype:** Softmax probabilities are **not clinically calibrated or validated** "
+    "(trained on $N=42$ cell lines; leakage-free Nested LOOCV Macro-F1 = "
+    f"{metrics['panel_30gene_loocv_f1']:.3f})."
+)
 
 st.subheader("📊 Subtype Probability Distribution")
 prob_df = pd.DataFrame({"Subtype": classes, "Probability": probs}).set_index("Subtype")

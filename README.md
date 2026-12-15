@@ -9,9 +9,15 @@ Proof of Concept for classifying **Glioblastoma (GBM)** into the **7 cellular su
 - `TECHNICAL_NOTE.md`: Complete 5–6 page technical report.
 
 ## Setup & Reproduction
+The repository already includes the processed tables in `data/processed/`, so you can train the model or launch the dashboard immediately:
 ```bash
 pip install -r requirements.txt
-python src/prepare_data.py
 python src/train_attention.py
 streamlit run app.py
 ```
+
+### Reproducing `data/processed/` from Raw Inputs (Optional)
+If you want to re-run `python src/prepare_data.py` from scratch, download the raw datasets first:
+1. **DepMap 24Q4 Public** (Figshare+ `doi:10.25452/figshare.plus.27993248`): download `Model.csv`, `OmicsExpressionProteinCodingGenesTPMLogp1.csv`, and `CRISPRGeneEffect.csv` into `data/depmap/`.
+2. **GBM-cRegMap** (`https://github.com/i3bionet/gbm-cregmap`): clone or extract into `data/gbm-cregmap-main/`.
+3. Run `python src/prepare_data.py`.
