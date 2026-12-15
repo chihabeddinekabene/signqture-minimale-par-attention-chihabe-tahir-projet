@@ -1,0 +1,9 @@
+# Large raw datasets (exceed GitHub 100MB limit; downloaded via DepMap / GBM-cRegMap)
+data/depmap/
+data/gbm-cregmap-main/
+
+# Python cache
+__pycache__/
+*.pyc
+.venv/
+venv/
