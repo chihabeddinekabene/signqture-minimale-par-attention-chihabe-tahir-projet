@@ -10,8 +10,8 @@
     "PN",
     "PN-L"
   ],
-  "majority_baseline_acc": 0.0,
-  "majority_baseline_f1": 0.0,
+  "majority_baseline_acc": 0.3333,
+  "majority_baseline_f1": 0.0714,
   "logreg_baseline_acc": 0.4048,
   "logreg_baseline_f1": 0.199,
   "full_2000gene_loocv_acc": 0.3333,

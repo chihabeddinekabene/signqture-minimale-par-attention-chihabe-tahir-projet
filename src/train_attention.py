@@ -75,15 +75,15 @@ def evaluate_nested_loocv(X_all, y, n_classes, n_var=2000, k_top=30, epochs_full
     preds_full = np.zeros_like(y)
     preds_compact = np.zeros_like(y)
     preds_logreg = np.zeros_like(y)
-    preds_majority = np.zeros_like(y)
+
+    # Fixed global majority-class baseline (always predicting the largest class: PN, 14/42)
+    vals_all, counts_all = np.unique(y, return_counts=True)
+    majority_class = vals_all[np.argmax(counts_all)]
+    preds_majority = np.full_like(y, majority_class)
 
     for train_idx, test_idx in loo.split(X_all):
         X_tr_raw, X_te_raw = X_all[train_idx], X_all[test_idx]
         y_tr = y[train_idx]
-
-        # Majority-class baseline
-        vals, counts = np.unique(y_tr, return_counts=True)
-        preds_majority[test_idx[0]] = vals[np.argmax(counts)]
 
         # 1. Variance filtering strictly on training fold
         var_idx = np.argsort(np.var(X_tr_raw, axis=0))[::-1][:n_var]

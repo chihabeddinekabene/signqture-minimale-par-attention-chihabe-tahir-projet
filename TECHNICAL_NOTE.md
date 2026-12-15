@@ -45,12 +45,12 @@ Pour éviter toute fuite de données (*data leakage*), le filtrage des 2 000 gè
 
 | Modèle / Baseline (Nested LOOCV, $N=42$) | Accuracy | Macro-F1 |
 | :--- | :---: | :---: |
-| **Baseline Classe Majoritaire** (prédiction fixe `PN`, 14/42) | **0.3333** | **0.0714** |
+| **Baseline Classe Majoritaire Globale** (prédiction fixe `PN`, 14/42) | **0.3333** | **0.0714** |
 | **Régression Logistique** (2 000 gènes par pli) | **0.4048** | **0.1990** |
 | **Attention Complet** (2 000 gènes par pli) | **0.3333** | **0.1684** |
 | **Panel Minimal Attention (30 gènes par pli)** | **0.3333** | **0.1340** |
 
-**Analyse critique :** L'accuracy du panel de 30 gènes (`0.3333`) est **identique à celle de la classe majoritaire (`PN`, 14/42)**, et inférieure à la régression logistique sur 2 000 gènes (`0.4048`). Le panel compact améliore le Macro-F1 par rapport à la classe majoritaire (`0.1340` vs `0.0714`) en capturant partiellement `CL-C`, mais perd en performance par rapport au modèle à 2 000 gènes (`0.1684`). Ces résultats sont donc **strictement exploratoires**.
+**Analyse critique :** L'accuracy du panel de 30 gènes (`0.3333`) est **identique à celle de la baseline classe majoritaire (`PN`, 14/42)**, et nettement inférieure à la régression logistique standard sur 2 000 gènes (`0.4048` Accuracy / `0.1990` Macro-F1). Le panel compact améliore le Macro-F1 par rapport à la classe majoritaire (`0.1340` vs `0.0714`) en capturant partiellement `CL-C`, mais perd en performance par rapport au modèle à 2 000 gènes (`0.1684`) et à la régression logistique. Ces résultats sont donc **strictement exploratoires**.
 
 ### 3.2. Performance par Sous-Type & Matrice de Confusion (Panel 30 Gènes)
 | Sous-type | Support | Précision | Rappel | F1-score |
